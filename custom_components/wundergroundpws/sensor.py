@@ -174,17 +174,28 @@ def _get_sensor_data(
         feature: str | None = None,
         forecast_day: int | None = None
 ) -> Any:
-    """Get sensor data."""
-    if feature == FEATURE_CONDITIONS:
-        return sensors[FIELD_OBSERVATIONS][0][unit_system][kind]
-    elif feature == FEATURE_FORECAST:
-        return sensors[kind][forecast_day]
-    elif feature == FEATURE_FORECAST_DAYPART:
-        return sensors[FIELD_DAYPART][0][kind][forecast_day]
-    elif feature == FEATURE_OBSERVATIONS:
-        return sensors[FIELD_OBSERVATIONS][0][kind]
-    else:
-        return sensors
+    """Get sensor data.
+
+    Returns None if the requested data key is not present in the API response.
+    This handles cases where some weather stations don't report certain sensors
+    (e.g., stations without solar radiation sensors).
+    """
+    try:
+        if feature == FEATURE_CONDITIONS:
+            return sensors[FIELD_OBSERVATIONS][0][unit_system].get(kind)
+        elif feature == FEATURE_FORECAST:
+            return sensors.get(kind, [None] * (forecast_day + 1))[forecast_day]
+        elif feature == FEATURE_FORECAST_DAYPART:
+            daypart = sensors.get(FIELD_DAYPART, [{}])
+            if daypart and len(daypart) > 0:
+                return daypart[0].get(kind, [None] * (forecast_day + 1))[forecast_day]
+            return None
+        elif feature == FEATURE_OBSERVATIONS:
+            return sensors[FIELD_OBSERVATIONS][0].get(kind)
+        else:
+            return sensors
+    except (KeyError, IndexError, TypeError):
+        return None
 
 
 class WundergroundPWSForecastSensor(WundergroundPWSSensor):
